@@ -1,0 +1,43 @@
+name: Auto Sync Upstream
+
+on:
+  schedule:
+    # 每天北京时间凌晨 4:00 自动检查作者是否有更新
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout my repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync from upstream
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/wcl20071005/nuojiji-relay.git
+          git fetch upstream main
+
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date."
+            exit 0
+          fi
+
+          git merge upstream/main --allow-unrelated-histories --no-ff --no-commit -s ours
+          git rm -rf --ignore-unmatch .
+          git checkout upstream/main -- .
+          rm -rf .github/workflows
+          mkdir -p .github/workflows
+          git checkout HEAD -- .github/workflows/auto-sync.yml
+
+          git add -A
+          git commit --allow-empty -m "chore: auto sync from upstream"
+          git push origin main
